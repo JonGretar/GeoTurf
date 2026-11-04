@@ -7,7 +7,9 @@ independently. Read only plans relevant to the current task; consult
 
 ## Active
 
-No active plans.
+- [Point–polygon relationships](2026-11-point-polygon-relationships.md) -
+  `Done`, implemented and verified including review fixes; landing authorized,
+  unreleased.
 
 ## Completed
 

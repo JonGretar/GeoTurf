@@ -80,6 +80,28 @@ target = %Geo.Point{coordinates: {0, 0}}
 Geo.Turf.Classification.nearest_point(target, points)  # => %Geo.Point{coordinates: {5, 5}}
 ```
 
+#### Point/Polygon relationships
+
+`contains?(polygon, point)` and `within?(point, polygon)` test strict interior
+membership. `intersects?`, `disjoint?` and `touches?` accept either order.
+Shell and hole boundaries intersect and touch, but are not contained/within;
+hole interiors are outside. The legacy `points_within_polygon/2` filter remains
+boundary-inclusive, despite its name.
+
+These predicates use **planar straight longitude/latitude edges with no
+tolerance**, unlike geodesic `point_on_line?/3`. There is no longitude wrapping,
+antimeridian cutting or polar interpretation. Floating-point near-edge results
+are representation-sensitive, not robust exact topology.
+
+Only Point/Polygon is supported; other pairs raise `ArgumentError`. Coordinates
+must be finite numeric 2D pairs with SRID `4326` or `nil`. Polygon `[]` or `[[]]`
+is empty: only disjoint returns true, after validating both inputs. Open rings,
+either winding and consecutive duplicate vertices are accepted. Malformed points
+or rings, empty holes, fewer than three distinct ring vertices and zero signed
+ring area raise. These checks do not prove validity: self-intersections, holes
+outside the shell and overlapping holes have no promised result. No new
+validation rules are imposed on the legacy polygon APIs.
+
 ### `Geo.Turf.Transformation`
 
 Geometry construction and transformation.

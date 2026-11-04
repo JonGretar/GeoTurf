@@ -21,7 +21,8 @@ queries without reaching for another library.
   - point-on-line predicate
   - line slice
 - [ ] Boolean relationships: contains, within, intersects, disjoint, crosses,
-      and touches
+      and touches — [Point/Polygon first slice](plans/2026-11-point-polygon-relationships.md);
+      remaining geometry pairs and crosses are deferred
 - [ ] Geometry hygiene: clean coordinates, rewind, truncate, simplify,
       explode/combine, polygon-to-line, and bbox clip
 

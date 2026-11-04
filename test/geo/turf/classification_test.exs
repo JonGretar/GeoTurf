@@ -4,6 +4,215 @@ defmodule Geo.Turf.ClassificationTest do
   alias Geo.Turf.Classification, as: C
   doctest Geo.Turf.Classification
 
+  describe "Point/Polygon relationships" do
+    @shell [{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}]
+    @hole [{2, 2}, {4, 2}, {4, 4}, {2, 4}, {2, 2}]
+    @second_hole [{6, 6}, {8, 6}, {8, 8}, {6, 8}, {6, 6}]
+
+    test "hand-derived square and hole truth table, independent of TurfJS" do
+      polygon = %Geo.Polygon{coordinates: [@shell, @hole, @second_hole]}
+
+      # Interior, exterior, shell edge/vertex, hole edge/vertex, hole interiors.
+      for {coordinate, location} <- [
+            {{1, 1}, :inside},
+            {{11, 5}, :outside},
+            {{0, 5}, :boundary},
+            {{0, 0}, :boundary},
+            {{3, 2}, :boundary},
+            {{2, 2}, :boundary},
+            {{3, 3}, :outside},
+            {{7, 7}, :outside},
+            {{7, 6}, :boundary},
+            {{5, 5}, :inside},
+            {{-1.0e-12, 5}, :outside},
+            {{1.0e-12, 5}, :inside}
+          ] do
+        assert_relationships(polygon, %Geo.Point{coordinates: coordinate}, location)
+      end
+    end
+
+    test "winding, implicit closure and consecutive duplicates do not change location" do
+      for shell <- [@shell, Enum.reverse(@shell), Enum.drop(@shell, -1), [{0, 0} | @shell]],
+          hole <- [@hole, Enum.reverse(@hole), Enum.drop(@hole, -1), [{2, 2} | @hole]] do
+        polygon = %Geo.Polygon{coordinates: [shell, hole]}
+        assert_relationships(polygon, %Geo.Point{coordinates: {1, 1}}, :inside)
+        assert_relationships(polygon, %Geo.Point{coordinates: {3, 3}}, :outside)
+        assert_relationships(polygon, %Geo.Point{coordinates: {3, 2}}, :boundary)
+        assert_relationships(polygon, %Geo.Point{coordinates: {12, 12}}, :outside)
+      end
+    end
+
+    test "concavity and horizontal ray through vertices" do
+      # The notch removes the upper-right square. y=2 passes through two vertices.
+      polygon = %Geo.Polygon{coordinates: [[{0, 0}, {4, 0}, {4, 2}, {2, 2}, {2, 4}, {0, 4}]]}
+
+      for {coordinate, location} <- [
+            {{1, 2}, :inside},
+            {{3, 3}, :outside},
+            {{3, 2}, :boundary},
+            {{5, 2}, :outside},
+            {{2, 2}, :boundary}
+          ] do
+        assert_relationships(polygon, %Geo.Point{coordinates: coordinate}, location)
+      end
+    end
+
+    test "sloping edge has no tolerance or rounding" do
+      triangle = %Geo.Polygon{coordinates: [[{0, 0}, {4, 0}, {0, 4}]]}
+
+      for {coordinate, location} <- [
+            {{2, 2}, :boundary},
+            {{2, 2 - 1.0e-12}, :inside},
+            {{2, 2 + 1.0e-12}, :outside},
+            {{-1, 4}, :outside}
+          ] do
+        assert_relationships(triangle, %Geo.Point{coordinates: coordinate}, location)
+      end
+    end
+
+    test "empty polygons are disjoint but still validate the point and both SRIDs" do
+      for rings <- [[], [[]]] do
+        polygon = %Geo.Polygon{coordinates: rings}
+        point = %Geo.Point{coordinates: {1, 1}, srid: 4326}
+        assert_relationships(polygon, point, :outside)
+
+        for predicate <- [:contains?, :within?, :intersects?, :disjoint?, :touches?] do
+          for {p, a} <- [
+                {%{point | srid: 3857}, polygon},
+                {point, %{polygon | srid: 3857}},
+                {%{point | coordinates: nil}, polygon}
+              ] do
+            args = if predicate == :contains?, do: [a, p], else: [p, a]
+            assert_raise ArgumentError, fn -> apply(C, predicate, args) end
+          end
+        end
+      end
+    end
+
+    test "new validation rejects malformed coordinates, degenerate rings and empty holes" do
+      point = %Geo.Point{coordinates: {1, 1}}
+
+      for rings <- [
+            nil,
+            [nil],
+            [[{0, 0}]],
+            [[{0, 0}, {1, 1}]],
+            [[{0, 0}, {1, 1}, {2, 2}]],
+            [[{0, 0}, {1, 1}, {0, 0}, {1, 1}]],
+            [[{0, 0}, {1, 0}, {0, "bad"}]],
+            [@shell, []],
+            [[], @hole],
+            [@shell, [{1, 1}, {2, 2}]]
+          ],
+          predicate <- [:contains?, :within?, :intersects?, :disjoint?, :touches?] do
+        polygon = %Geo.Polygon{coordinates: rings}
+        args = if predicate == :contains?, do: [polygon, point], else: [point, polygon]
+        assert_raise ArgumentError, fn -> apply(C, predicate, args) end
+      end
+
+      for coordinate <- [nil, [], {1}, {1, 2, 3}, {"1", 2}],
+          predicate <- [:contains?, :within?, :intersects?, :disjoint?, :touches?] do
+        polygon = %Geo.Polygon{coordinates: [@shell]}
+        point = %Geo.Point{coordinates: coordinate}
+        args = if predicate == :contains?, do: [polygon, point], else: [point, polygon]
+        assert_raise ArgumentError, fn -> apply(C, predicate, args) end
+      end
+    end
+
+    test "improper ring and coordinate lists raise ArgumentError in every supported order" do
+      point = %Geo.Point{coordinates: {1, 1}}
+
+      for rings <- [[@shell | :invalid], [[{0, 0}, {4, 0}, {0, 4} | :invalid]]] do
+        polygon = %Geo.Polygon{coordinates: rings}
+
+        assert_raise ArgumentError, fn -> C.contains?(polygon, point) end
+        assert_raise ArgumentError, fn -> C.within?(point, polygon) end
+
+        for predicate <- [:intersects?, :disjoint?, :touches?],
+            args <- [[point, polygon], [polygon, point]] do
+          assert_raise ArgumentError, fn -> apply(C, predicate, args) end
+        end
+      end
+    end
+
+    test "only the approved ordered pairs are supported" do
+      point = %Geo.Point{coordinates: {1, 1}}
+      polygon = %Geo.Polygon{coordinates: [@shell]}
+      assert_raise ArgumentError, ~r/Polygon.*Point/, fn -> C.contains?(point, polygon) end
+      assert_raise ArgumentError, ~r/Point.*Polygon/, fn -> C.within?(polygon, point) end
+
+      for predicate <- [:contains?, :within?, :intersects?, :disjoint?, :touches?] do
+        assert_raise ArgumentError, fn -> apply(C, predicate, [polygon, polygon]) end
+      end
+
+      for unsupported <- [
+            point,
+            %Geo.LineString{},
+            %Geo.MultiPoint{},
+            %Geo.MultiPolygon{},
+            %Geo.MultiLineString{},
+            %Geo.GeometryCollection{},
+            nil
+          ],
+          predicate <- [:contains?, :within?, :intersects?, :disjoint?, :touches?] do
+        assert_raise ArgumentError, fn -> apply(C, predicate, [point, unsupported]) end
+        assert_raise ArgumentError, fn -> apply(C, predicate, [unsupported, point]) end
+      end
+    end
+
+    test "pinned TurfJS fixture subset" do
+      for {name, location} <- [
+            {"inside", :inside},
+            {"boundary", :boundary},
+            {"outside", :outside},
+            {"hole-boundary", :boundary}
+          ] do
+        geometries =
+          "priv/fixtures/relationships/#{name}.geojson"
+          |> File.read!()
+          |> FixtureParser.parse_geojson()
+
+        polygon = Enum.find(geometries, &match?(%Geo.Polygon{}, &1))
+        point = Enum.find(geometries, &match?(%Geo.Point{}, &1))
+        assert_relationships(polygon, point, location)
+      end
+    end
+  end
+
+  test "duplicate vertices do not turn every point into a legacy boundary match" do
+    polygon = %Geo.Polygon{coordinates: [[{0, 0}, {0, 0}, {4, 0}, {4, 4}, {0, 4}, {0, 0}]]}
+    outside = %Geo.Point{coordinates: {9, 9}}
+    inside = %Geo.Point{coordinates: {2, 2}}
+    boundary = %Geo.Point{coordinates: {0, 0}}
+    refute C.point_in_polygon?(outside, polygon)
+    assert C.point_in_polygon?(inside, polygon, ignore_boundary: true)
+    assert C.point_in_polygon?(boundary, polygon)
+    refute C.point_in_polygon?(boundary, polygon, ignore_boundary: true)
+    assert C.points_within_polygon([outside, inside, boundary], polygon) == [inside, boundary]
+    refute C.point_in_polygon?(outside, %Geo.MultiPolygon{coordinates: [polygon.coordinates]})
+  end
+
+  test "new ring validation is not imposed on legacy membership" do
+    segment_ring = %Geo.Polygon{coordinates: [[{0, 0}, {2, 0}, {0, 0}]]}
+    point = %Geo.Point{coordinates: {1, 0}}
+    assert C.point_in_polygon?(point, segment_ring)
+    assert_raise ArgumentError, fn -> C.intersects?(point, segment_ring) end
+  end
+
+  defp assert_relationships(polygon, point, location) do
+    inside = location == :inside
+    boundary = location == :boundary
+    intersects = location != :outside
+    assert C.contains?(polygon, point) == inside
+    assert C.within?(point, polygon) == inside
+
+    for {a, b} <- [{polygon, point}, {point, polygon}] do
+      assert C.intersects?(a, b) == intersects
+      assert C.disjoint?(a, b) == not intersects
+      assert C.touches?(a, b) == boundary
+    end
+  end
+
   # ---------------------------------------------------------------------------
   # point_in_polygon? — simple and concave polygons
   # Mirrors: TurfJS "boolean-point-in-polygon -- featureCollection"
