@@ -11,7 +11,7 @@ and `test/geo/turf/classification_test.exs`.
 Callers can distinguish a point inside, on, or outside a Polygon through
 `contains?/2`, `within?/2`, `intersects?/2`, `disjoint?/2`, and `touches?/2`
 in `Geo.Turf.Classification`. This is the first bounded slice of the existing
-[boolean relationships roadmap outcome](../ROADMAP.md#now-spatial-fundamentals),
+[boolean relationships roadmap outcome](../../ROADMAP.md#now-spatial-fundamentals),
 not a commitment to finish all geometry combinations in this change.
 
 ## Current Support Audit
@@ -185,7 +185,7 @@ execution or GEOS differential test was performed during planning.
 Implementation pinned TurfJS v7.2.0 at
 `7b0f0374c4668cd569f8904c71e2ae7d941be867`, inspected the five modules and
 their tests, and imported four applicable fixtures. See
-[`relationships/README.md`](../../priv/fixtures/relationships/README.md) for
+[`relationships/README.md`](../../../priv/fixtures/relationships/README.md) for
 provenance, evidence boundaries and deliberate deviations.
 
 ## Non-goals
@@ -363,3 +363,23 @@ the Hex package/docs and creating a GitHub release. Publication is not yet
 complete. Single next action: land the verified release commit, require its
 exact-SHA CI to pass, then tag and publish. Archive/update plan links only
 after release.
+
+## Release Outcome — 2026-11-04
+
+Released in `0.7.0`. The release commit
+`d964039f8d3061368302582ac5b9ad69b58d143c` landed on `origin/main`;
+[all exact-SHA CI jobs passed](https://github.com/JonGretar/GeoTurf/actions/runs/41910757399).
+Local `mix precommit`, `mix docs --warnings-as-errors` and `git diff --check`
+also passed immediately before landing.
+
+The remote `v0.7.0` tag points to that commit.
+[Hex package](https://hex.pm/packages/geo_turf/0.7.0),
+[versioned docs](https://geo-turf.hexdocs.pm/0.7.0/) and
+[GitHub release](https://github.com/JonGretar/GeoTurf/releases/tag/v0.7.0)
+were published with JonGretar's explicit approval. Hex confirmed `has_docs: true`
+and package checksum
+`7a7eb69495b61e87b68a647d5f72168bde515951a8acd6bf9503451605f832b6`.
+
+Archived this Done plan after publication and updated its relative links,
+the plan index and roadmap link. No remaining release action for this slice.
+The wider boolean/hygiene roadmap remains open.

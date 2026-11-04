@@ -7,9 +7,7 @@ independently. Read only plans relevant to the current task; consult
 
 ## Active
 
-- [Point–polygon relationships](2026-11-point-polygon-relationships.md) -
-  `Done`, implemented and verified including review fixes; landing authorized,
-  unreleased.
+None.
 
 ## Completed
 
@@ -17,6 +15,8 @@ independently. Read only plans relevant to the current task; consult
   released in `0.5.0`
 - [Line Analysis Foundations](completed/2026-09-line-analysis-foundations.md) -
   `Done`, released in `0.6.0`
+- [Point–polygon relationships](completed/2026-11-point-polygon-relationships.md) -
+  `Done`, released in `0.7.0`
 
 ## Naming
 
