@@ -316,3 +316,50 @@ and Franklin's algorithm explanation support correctness separately.
 
 Single next action: finish the authorized landing workflow, requiring local
 precommit success and passing GitHub CI for the exact commit on `origin/main`.
+
+## Release Preparation — 2026-11-04
+
+The feature landed on `origin/main` at
+`9611e142ea61d1137363a88b5b5c3799d162d6d9`.
+[Exact-commit CI](https://github.com/JonGretar/GeoTurf/actions/runs/41909137790)
+passed compilation/tests on Elixir 1.15.6 / OTP 26.2 and Elixir 1.18.4 /
+OTP 28.0.2, plus formatting, strict Credo, documentation and Dialyzer.
+This supersedes the pending landing action above; the historical local
+verification record remains unchanged.
+
+Release preparation proposes `0.7.0`, dated 2026-11-04, for the five new
+Point/Polygon predicates and the legacy duplicate-vertex boundary fix.
+The latest origin tag, GitHub release and Hex package version are `0.6.0`.
+The changelog retains the complete Unreleased feature/fix entries under the
+proposed version, and `mix.exs` uses the same version. No library code changed.
+
+This is a feature release, not completion of the broader `0.7` direction in
+`docs/V1.md`: other boolean geometry pairs, `crosses?` and geometry hygiene
+remain deferred. The roadmap stays open. Keep this Done plan in the active
+directory until the associated milestone release actually occurs; preparation
+alone does not meet the workflow's post-release archival condition.
+
+Release-candidate checks passed locally on Elixir 1.20.4 / OTP 28.1.1:
+
+| Exact command | Result |
+| --- | --- |
+| `mix test test/geo/turf/classification_test.exs` | 59 passed (7 doctests, 52 tests) |
+| `mix test` | 137 passed (32 doctests, 105 tests) |
+| `mix precommit` | Compile, format, 137 tests, Dialyzer (0 errors), strict Credo passed |
+| `mix docs --warnings-as-errors` | HTML, Markdown and EPUB generated |
+| `mix hex.build` | Local `geo_turf-0.7.0.tar` built with expected package files and dependency |
+| `git diff --check` | Passed |
+
+Dependency compilation and PLT creation emitted third-party warnings; project
+checks passed. The package build is local only, not publication. The supported
+runtime matrix was verified in the landed feature CI above, not rerun locally
+for this metadata-only candidate. Candidate exact-SHA CI has not run because
+no candidate commit has been pushed. No executed TurfJS or GEOS differential
+suite was run during preparation.
+
+JonGretar subsequently approved `0.7.0` and all proposed external actions:
+landing the reviewed release changes, creating/pushing `v0.7.0`, publishing
+the Hex package/docs and creating a GitHub release. Publication is not yet
+complete. Single next action: land the verified release commit, require its
+exact-SHA CI to pass, then tag and publish. Archive/update plan links only
+after release.
